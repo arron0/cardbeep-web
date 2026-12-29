@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardBeep – věrnostní karty ve widgetu</title>
+<meta name="description" content="Věrnostní karty ve widgetu. Jedno ťuknutí a kód je připravený u pokladny. Aplikace pro Android.">
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--text:#141a22;--soft:#5a6473;--blue:#1f5fbf;--line:#d8dee8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#1b212a;--text:#eef1f6;--soft:#a5afbd;--blue:#8ab4f8;--line:#2c3440}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* One language at a time, chosen by the address (#en, #privacy…), so it works without scripts.
+   Browsers without :has() show all languages one after another. */
+@supports selector(:has(a)){
+.cb{display:none}
+body:has(#en:target,#en :target) #en{display:block}
+body:not(:has(#en:target,#en :target)) #cs{display:block}
+}
+.cb{max-width:1040px;margin:0 auto;padding:0 20px}
+.cb a{color:var(--blue)}
+.cb header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:20px 0}
+.cb header>a{text-decoration:none;padding:6px 0}
+.cb .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;margin-right:auto}
+.cb .lang{position:relative}
+.cb .lang summary,.cb .lang a{display:flex;align-items:center;gap:10px;white-space:nowrap;cursor:pointer}
+.cb .lang summary{list-style:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}
+.cb .lang summary::-webkit-details-marker{display:none}
+.cb .lang summary::after{content:"";width:7px;height:7px;border:solid var(--soft);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.cb .lang[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.cb .lang div{position:absolute;right:0;top:calc(100% + 6px);min-width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:1}
+.cb .lang a{color:var(--text);text-decoration:none;border-radius:8px;padding:8px 12px}
+.cb .lang a:hover,.cb .lang a[aria-current]{background:var(--bg)}
+.cb .lang svg{width:24px;height:16px;border-radius:3px;flex:none}
+.cb :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.cb .hero{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;padding:32px 0 64px}
+.cb h1{font-size:clamp(34px,5.4vw,54px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+.cb h2{font-size:30px;line-height:1.2;margin:0 0 16px;text-wrap:balance}
+.cb h3{font-size:19px;margin:28px 0 6px}
+.cb .lead{font-size:20px;color:var(--soft);margin:0 0 20px}
+.cb .soon{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;font-weight:600}
+.cb .stores{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}
+.cb .stores a{background:#1f5fbf;color:#fff;border-radius:12px;padding:11px 18px;font-weight:600;text-decoration:none}
+.cb .phone{background:#28405f;border-radius:36px;padding:36px 14px;max-width:380px;width:100%;margin:0 auto}
+.cb .widget{background:rgba(243,245,249,.55);border-radius:22px;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cb .tile{color:#fff;border-radius:14px;padding:7px 8px 8px;font-weight:600;font-size:15px;line-height:1.3}
+.cb .tile span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
+.cb .tile svg{display:block;width:100%;height:78px;background:#fff;border-radius:7px;padding:8px 16px}
+.cb .wide{grid-column:1/-1}
+.cb .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 36px;padding:0 0 56px}
+.cb .facts h3{margin:12px 0 4px}.cb .facts p{margin:0;color:var(--soft)}
+.cb .doc{border-top:1px solid var(--line);padding:48px 0}
+.cb .doc>*{max-width:70ch}
+.cb .chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:8px 0 0;padding:0}
+.cb .chips li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 12px}
+.cb footer{border-top:1px solid var(--line);padding:24px 0 48px;color:var(--soft);font-size:15px}
+@media(max-width:760px){.cb .hero{grid-template-columns:1fr;padding:16px 0 48px;gap:36px}.cb .lang{order:1}.cb header>a{order:2}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="flag-cs" viewBox="0 0 24 16" preserveAspectRatio="none"><path fill="#fff" d="M0 0h24v8H0z"/><path fill="#d7141a" d="M0 8h24v8H0z"/><path fill="#11457e" d="M0 0l12 8L0 16z"/></symbol>
+<symbol id="flag-en" viewBox="0 0 24 16" preserveAspectRatio="none"><path fill="#012169" d="M0 0h24v16H0z"/><path stroke="#fff" stroke-width="3.2" d="M0 0l24 16M24 0L0 16"/><path stroke="#c8102e" stroke-width="1.3" d="M0 0l24 16M24 0L0 16"/><path stroke="#fff" stroke-width="5.4" d="M12 0v16M0 8h24"/><path stroke="#c8102e" stroke-width="3.2" d="M12 0v16M0 8h24"/></symbol>
+<symbol id="EAN13" viewBox="0 0 95 1" preserveAspectRatio="none"><path d="M0 0h1v1h-1zM11 0h1v1h-1zM14 0h3v1h-3zM18 0h2v1h-2zM2 0h1v1h-1zM22 0h2v1h-2zM26 0h1v1h-1zM29 0h2v1h-2zM32 0h4v1h-4zM37 0h1v1h-1zM40 0h3v1h-3zM44 0h1v1h-1zM46 0h1v1h-1zM48 0h1v1h-1zM50 0h2v1h-2zM54 0h2v1h-2zM57 0h2v1h-2zM6 0h1v1h-1zM60 0h2v1h-2zM64 0h1v1h-1zM69 0h1v1h-1zM71 0h1v1h-1zM73 0h3v1h-3zM78 0h1v1h-1zM8 0h2v1h-2zM81 0h3v1h-3zM85 0h1v1h-1zM89 0h1v1h-1zM92 0h1v1h-1zM94 0h1v1h-1z"/></symbol>
+<symbol id="QRCode" viewBox="0 0 21 21"><path d="M0 0h7v1h-7zM0 14h7v1h-7zM0 15h1v5h-1zM0 1h1v5h-1zM0 20h7v1h-7zM0 6h7v1h-7zM0 8h1v1h-1zM1 10h2v1h-2zM1 12h1v1h-1zM10 11h1v1h-1zM10 13h1v1h-1zM10 19h1v2h-1zM10 6h1v1h-1zM10 8h1v2h-1zM11 0h2v1h-2zM11 10h1v1h-1zM11 3h1v1h-1zM11 4h2v1h-2zM11 7h2v1h-2zM12 13h3v1h-3zM12 14h1v1h-1zM12 15h7v1h-7zM12 16h1v1h-1zM12 18h1v1h-1zM12 19h2v1h-2zM12 20h4v1h-4zM12 5h1v2h-1zM12 8h3v1h-3zM12 9h1v1h-1zM13 12h1v1h-1zM14 0h7v1h-7zM14 14h1v1h-1zM14 16h1v1h-1zM14 18h1v1h-1zM14 1h1v5h-1zM14 6h7v1h-7zM14 9h2v1h-2zM15 11h1v1h-1zM16 12h1v2h-1zM16 17h3v1h-3zM16 18h5v1h-5zM16 19h3v1h-3zM16 2h3v3h-3zM17 10h3v1h-3zM17 11h4v1h-4zM17 8h3v1h-3zM18 13h1v1h-1zM18 9h1v1h-1zM19 12h2v1h-2zM19 14h1v1h-1zM19 16h2v1h-2zM19 20h1v1h-1zM2 16h3v3h-3zM2 2h3v3h-3zM2 9h3v1h-3zM20 13h1v1h-1zM20 15h1v1h-1zM20 1h1v5h-1zM3 12h1v1h-1zM4 10h3v1h-3zM5 11h1v1h-1zM6 12h2v1h-2zM6 15h1v5h-1zM6 1h1v5h-1zM6 8h1v1h-1zM7 11h2v1h-2zM7 9h2v1h-2zM8 13h1v1h-1zM8 1h4v1h-4zM8 20h1v1h-1zM8 2h3v1h-3zM8 3h1v1h-1zM8 6h1v3h-1zM9 0h1v1h-1zM9 15h1v1h-1zM9 17h3v1h-3zM9 5h2v1h-2z"/></symbol>
+<symbol id="Aztec" viewBox="0 0 19 19"><path d="M0 0h2v1h-2zM0 11h1v2h-1zM0 14h2v1h-2zM0 16h6v1h-6zM0 1h1v1h-1zM0 9h4v1h-4zM1 17h1v1h-1zM1 3h2v1h-2zM1 6h2v1h-2zM1 7h1v1h-1zM10 15h1v2h-1zM10 18h1v1h-1zM10 3h1v2h-1zM11 1h2v1h-2zM11 8h1v3h-1zM12 15h1v2h-1zM12 18h2v1h-2zM12 2h2v1h-2zM12 4h1v1h-1zM13 11h2v2h-2zM13 3h1v1h-1zM13 6h2v1h-2zM13 7h4v1h-4zM13 8h1v3h-1zM14 0h5v1h-5zM14 1h3v1h-3zM14 4h2v1h-2zM15 16h1v3h-1zM15 2h3v1h-3zM15 3h1v1h-1zM15 8h1v1h-1zM16 11h2v1h-2zM16 12h1v1h-1zM16 14h1v2h-1zM16 5h1v2h-1zM16 9h1v1h-1zM17 16h2v2h-2zM17 18h1v1h-1zM17 3h1v2h-1zM18 12h1v1h-1zM18 5h1v1h-1zM18 7h1v4h-1zM2 18h2v1h-2zM3 11h3v2h-3zM3 14h1v1h-1zM3 5h12v1h-12zM3 8h1v1h-1zM4 0h1v1h-1zM4 4h2v1h-2zM4 6h2v1h-2zM5 13h14v1h-14zM5 15h2v1h-2zM5 18h1v1h-1zM5 7h1v4h-1zM6 1h1v1h-1zM7 11h5v1h-5zM7 3h1v2h-1zM7 7h5v1h-5zM7 8h1v3h-1zM8 0h4v1h-4zM8 14h5v1h-5zM8 16h1v1h-1zM8 18h1v1h-1zM9 17h1v1h-1zM9 1h1v2h-1zM9 9h1v1h-1z"/></symbol>
+<symbol id="Code128" viewBox="0 0 79 1" preserveAspectRatio="none"><path d="M0 0h2v1h-2zM11 0h1v1h-1zM15 0h1v1h-1zM19 0h2v1h-2zM22 0h1v1h-1zM26 0h1v1h-1zM28 0h2v1h-2zM3 0h1v1h-1zM33 0h1v1h-1zM35 0h3v1h-3zM39 0h4v1h-4zM44 0h1v1h-1zM46 0h2v1h-2zM49 0h3v1h-3zM55 0h3v1h-3zM59 0h1v1h-1zM6 0h1v1h-1zM61 0h2v1h-2zM66 0h2v1h-2zM71 0h3v1h-3zM75 0h1v1h-1zM77 0h2v1h-2z"/></symbol>
+<symbol id="UPCE" viewBox="0 0 51 1" preserveAspectRatio="none"><path d="M0 0h1v1h-1zM12 0h1v1h-1zM15 0h2v1h-2zM18 0h4v1h-4zM2 0h1v1h-1zM23 0h1v1h-1zM26 0h3v1h-3zM30 0h1v1h-1zM32 0h3v1h-3zM37 0h1v1h-1zM39 0h1v1h-1zM4 0h2v1h-2zM41 0h4v1h-4zM46 0h1v1h-1zM48 0h1v1h-1zM50 0h1v1h-1zM8 0h2v1h-2z"/></symbol>
+<symbol id="DataMatrix" viewBox="0 0 20 20"><path d="M0 0h1v1h-1zM0 10h1v2h-1zM0 12h4v1h-4zM0 13h1v1h-1zM0 14h7v1h-7zM0 15h2v3h-2zM0 18h1v1h-1zM0 19h20v1h-20zM0 1h2v1h-2zM0 2h1v2h-1zM0 4h2v2h-2zM0 6h3v1h-3zM0 7h2v1h-2zM0 8h3v1h-3zM0 9h2v1h-2zM10 0h1v1h-1zM10 13h1v1h-1zM10 15h1v1h-1zM10 3h2v1h-2zM10 5h1v1h-1zM11 14h4v1h-4zM11 17h1v1h-1zM11 1h1v1h-1zM11 8h1v1h-1zM12 0h1v1h-1zM12 10h3v1h-3zM12 11h1v2h-1zM12 13h2v1h-2zM12 4h1v1h-1zM13 17h1v2h-1zM13 1h3v2h-3zM13 3h2v1h-2zM13 5h2v1h-2zM13 8h4v1h-4zM14 0h1v1h-1zM14 11h3v1h-3zM14 16h1v1h-1zM14 7h2v1h-2zM15 12h3v1h-3zM15 13h2v1h-2zM15 15h5v1h-5zM15 17h3v1h-3zM15 4h2v1h-2zM15 9h2v1h-2zM16 0h1v1h-1zM16 18h1v1h-1zM16 6h3v1h-3zM17 1h3v1h-3zM17 2h1v1h-1zM17 3h3v1h-3zM18 0h1v1h-1zM18 13h2v1h-2zM18 14h1v1h-1zM18 16h1v1h-1zM18 18h1v1h-1zM18 4h1v1h-1zM18 5h2v1h-2zM18 7h2v1h-2zM19 11h1v1h-1zM19 17h1v1h-1zM19 9h1v1h-1zM2 0h1v1h-1zM3 11h1v1h-1zM3 13h4v1h-4zM3 15h3v2h-3zM3 18h2v1h-2zM3 2h1v1h-1zM3 4h1v1h-1zM3 5h2v1h-2zM3 9h1v1h-1zM4 0h1v2h-1zM4 10h1v1h-1zM4 17h1v1h-1zM4 6h2v1h-2zM4 7h1v1h-1zM4 8h2v1h-2zM5 2h1v1h-1zM5 4h1v1h-1zM6 0h1v1h-1zM6 12h1v1h-1zM6 17h4v1h-4zM6 18h1v1h-1zM6 1h4v1h-4zM6 5h1v1h-1zM6 7h1v1h-1zM6 9h2v1h-2zM7 11h1v1h-1zM7 15h2v1h-2zM7 16h1v1h-1zM7 2h1v1h-1zM7 4h1v1h-1zM7 6h5v1h-5zM8 0h1v1h-1zM8 13h1v2h-1zM8 18h3v1h-3zM8 3h1v1h-1zM8 7h3v1h-3zM8 8h2v1h-2zM9 10h2v1h-2zM9 11h1v1h-1zM9 16h3v1h-3zM9 2h1v1h-1z"/></symbol>
+<symbol id="PDF417" viewBox="0 0 103 72" preserveAspectRatio="none"><path transform="scale(1 3)" d="M0 0h8v24h-8zM102 0h1v24h-1zM11 0h1v24h-1zM13 0h1v24h-1zM17 0h5v3h-5zM17 12h3v3h-3zM17 15h4v3h-4zM17 18h3v3h-3zM17 21h5v3h-5zM17 3h6v3h-6zM17 6h3v3h-3zM17 9h2v3h-2zM20 9h1v3h-1zM21 12h1v3h-1zM21 18h1v3h-1zM21 6h1v3h-1zM22 15h1v3h-1zM22 9h4v3h-4zM23 0h1v3h-1zM23 12h3v3h-3zM23 21h1v3h-1zM23 6h1v3h-1zM24 15h4v3h-4zM24 18h3v3h-3zM24 3h1v3h-1zM25 0h1v3h-1zM25 6h6v3h-6zM26 21h1v3h-1zM26 3h1v3h-1zM27 0h5v3h-5zM28 18h5v3h-5zM28 21h2v3h-2zM28 9h5v3h-5zM29 15h1v3h-1zM30 12h2v3h-2zM30 3h3v3h-3zM34 0h2v3h-2zM34 15h1v3h-1zM34 18h2v6h-2zM34 3h4v3h-4zM34 6h1v3h-1zM34 9h2v6h-2zM36 6h1v3h-1zM37 0h1v3h-1zM37 12h1v3h-1zM37 15h5v3h-5zM37 21h2v3h-2zM37 9h3v3h-3zM39 0h1v6h-1zM39 12h3v3h-3zM39 18h2v3h-2zM40 21h4v3h-4zM41 3h2v3h-2zM42 6h1v3h-1zM42 9h2v3h-2zM44 0h2v3h-2zM44 15h2v3h-2zM45 18h2v3h-2zM45 3h2v3h-2zM45 6h4v3h-4zM45 9h1v3h-1zM47 12h1v3h-1zM48 15h1v3h-1zM48 18h2v3h-2zM49 21h1v3h-1zM51 0h1v3h-1zM51 15h3v6h-3zM51 21h4v3h-4zM51 3h3v3h-3zM51 6h1v9h-1zM53 12h1v3h-1zM55 3h1v3h-1zM55 9h1v3h-1zM56 12h4v3h-4zM56 15h1v3h-1zM56 18h2v3h-2zM56 6h1v3h-1zM57 0h1v3h-1zM57 21h1v3h-1zM58 15h5v3h-5zM58 3h3v3h-3zM59 0h2v3h-2zM59 6h1v6h-1zM60 18h2v3h-2zM61 6h4v3h-4zM62 21h2v3h-2zM62 3h2v3h-2zM62 9h1v3h-1zM63 0h2v3h-2zM64 15h1v3h-1zM64 18h3v3h-3zM65 12h1v3h-1zM65 21h2v3h-2zM68 0h4v6h-4zM68 12h4v3h-4zM68 15h3v3h-3zM68 18h2v3h-2zM68 21h1v3h-1zM68 6h3v3h-3zM68 9h1v3h-1zM70 21h1v3h-1zM70 9h1v3h-1zM71 18h1v3h-1zM72 15h1v3h-1zM72 21h6v3h-6zM72 6h1v3h-1zM72 9h4v3h-4zM73 0h1v6h-1zM73 12h1v3h-1zM74 15h5v3h-5zM74 18h3v3h-3zM74 6h1v3h-1zM75 0h1v6h-1zM75 12h3v3h-3zM77 0h4v3h-4zM78 18h4v3h-4zM78 3h1v3h-1zM78 6h6v3h-6zM78 9h4v3h-4zM79 21h3v3h-3zM80 12h3v3h-3zM80 15h1v3h-1zM85 0h7v24h-7zM9 0h1v24h-1zM93 0h1v24h-1zM97 0h1v24h-1zM99 0h1v24h-1z"/></symbol>
+</svg>
+<div class="cb" id="cs" lang="cs" data-title="CardBeep – věrnostní karty ve widgetu">
+<header>
+<span class="brand"><svg width="36" height="36" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1f5fbf"/><path fill="#fff" d="M32,38h4v32h-4z M39,38h2v32h-2z M44,38h6v32h-6z M53,38h2v32h-2z M58,38h4v32h-4z M65,38h2v32h-2z M70,38h6v32h-6z"/></svg>CardBeep</span>
+<a href="#soukromi">Soukromí</a><a href="#kontakt">Kontakt</a>
+<details class="lang"><summary aria-label="Jazyk: Čeština"><svg aria-hidden="true"><use href="#flag-cs"/></svg>Čeština</summary><div><a href="#cs" lang="cs" aria-current=true><svg aria-hidden="true"><use href="#flag-cs"/></svg>Čeština</a><a href="#en" lang="en"><svg aria-hidden="true"><use href="#flag-en"/></svg>English</a></div></details>
+</header>
+<main>
+<section class="hero">
+<div>
+<h1>Věrnostní karty na jedno ťuknutí</h1>
+<p class="lead">CardBeep má tvoje karty ve widgetu na ploše. Ťukneš a kód je přes celou obrazovku, s maximálním jasem.</p>
+<span class="soon">Připravujeme pro Android</span>
+</div>
+<div class="phone" role="img" aria-label="Widget CardBeep s kartami a jejich kódy"><div class="widget" aria-hidden="true">
+<div class="tile" style="background:#1f5fbf"><span>Potraviny</span><svg><use href="#EAN13"/></svg></div>
+<div class="tile" style="background:#00796b"><span>Kavárna</span><svg><use href="#QRCode"/></svg></div>
+<div class="tile" style="background:#b2500a"><span>Knihy</span><svg><use href="#Aztec"/></svg></div>
+<div class="tile" style="background:#6a3fb5"><span>Drogerie</span><svg><use href="#Code128"/></svg></div>
+<div class="tile" style="background:#b0245e"><span>Lékárna</span><svg><use href="#UPCE"/></svg></div>
+<div class="tile" style="background:#2e7d32"><span>Sport</span><svg><use href="#DataMatrix"/></svg></div>
+<div class="tile wide" style="background:#b8322a"><span>Zahrada</span><svg><use href="#PDF417"/></svg></div>
+</div></div>
+</section>
+<section class="facts">
+<div><h3>Funguje bez internetu</h3><p>Karty i jejich fotky jsou uložené v telefonu. Registrace není potřeba.</p></div>
+<div><h3>Kartu přidáš fotoaparátem</h3><p>Naskenuj kód z plastové karty, nebo číslo zadej ručně.</p></div>
+<div><h3>Bez reklam</h3><p>Dvě karty jsou zdarma napořád. S předplatným jich přidáš, kolik chceš.</p></div>
+</section>
+<section class="doc">
+<h2>Podporované kódy</h2>
+<p>Druh kódu znát nemusíš. Když kartu naskenuješ, CardBeep ho pozná.</p>
+<h3>Čárové kódy</h3>
+<ul class="chips"><li>EAN-13</li><li>EAN-8</li><li>UPC-A</li><li>UPC-E</li><li>Code 128</li><li>Code 39</li><li>Code 93</li><li>ITF</li><li>Codabar</li></ul>
+<h3>2D kódy</h3>
+<ul class="chips"><li>QR</li><li>Data Matrix</li><li>Aztec</li><li>PDF417</li></ul>
+</section>
+<section class="doc" id="kontakt">
+<h2>Kontakt</h2>
+<p>CardBeep vydává Ing. Tomáš Lembacher, IČO 88269213, Gabinova 823/2, 152 00 Praha 5.<br>E-mail: <a href="mailto:support@cardbeep.app">support@cardbeep.app</a></p>
+</section>
+<section class="doc" id="soukromi">
+<h2>Zásady ochrany soukromí aplikace CardBeep</h2>
+<p>Platí od: 28. 12. 2026</p>
+<p>Aplikaci CardBeep vydává Ing. Tomáš Lembacher, Gabinova 823/2, 152 00 Praha 5 (dále „my“). S dotazy k soukromí pište na <a href="mailto:support@cardbeep.app">support@cardbeep.app</a>.</p>
+<h3>Stručně</h3>
+<ul><li>Karty a fotky jsou uložené ve vašem telefonu. My k nim nemáme přístup.</li><li>Nemáme uživatelské účty, vlastní server, reklamy ani sledování toho, jak aplikaci používáte.</li><li>Předplatné zpracovává Google Play. Údaje o platební kartě nevidíme.</li></ul>
+<h3>Co je uložené v telefonu</h3>
+<p>Aplikace ukládá údaje, které do ní zadáte: název a číslo karty, obsah a typ kódu, platnost, barvu a fotky karty. Ukládá také nastavení aplikace a widgetů a to, jestli máte aktivní předplatné. Karty ve widgetu jsou viditelné na ploše telefonu.</p>
+<h3>Fotoaparát</h3>
+<p>Fotoaparát se používá ke skenování kódu a focení karty. Obraz se zpracovává jen v telefonu. Uloží se pouze fotky, které sami pořídíte. Přístup můžete odmítnout nebo později vypnout a karty zadávat ručně.</p>
+<h3>Zálohy a export</h3>
+<ul><li><strong>Záloha telefonu:</strong> Pokud máte v Androidu zapnuté zálohování, může systém uložit karty a nastavení do vašeho účtu Google. Fotky karet do cloudové zálohy nezahrnujeme. Při přímém přenosu do nového telefonu se můžou přenést i fotky. Zálohování vypnete v nastavení telefonu.</li><li><strong>Export:</strong> Na váš pokyn aplikace uloží karty a fotky do souboru na místo, které vyberete. Soubor není zašifrovaný, uložte ho proto na bezpečné místo.</li></ul>
+<h3>Předplatné a Google Play</h3>
+<p>Platby a předplatné zajišťuje společnost Google podle <a href="https://policies.google.com/privacy">svých zásad ochrany soukromí</a>. Aplikace se služby Google Play ptá, jestli je předplatné aktivní. Součástí aplikace je platební knihovna Google, která může Googlu odesílat technické údaje o průběhu plateb a svém fungování.</p>
+<p>Google nám zpřístupňuje přehled objednávek, například číslo objednávky, datum, zemi, cenu a stav předplatného. Používáme ho k vyřízení dotazů a reklamací, k vedení účetnictví a k plnění zákonných povinností. Můžeme od něj dostávat také souhrnné statistiky a hlášení o pádech aplikace, pokud je máte v telefonu povolená.</p>
+<h3>Když nám napíšete</h3>
+<p>Vaši e-mailovou adresu a obsah zprávy použijeme k vyřízení dotazu. Zprávy mažeme do 12 měsíců od vyřízení, pokud je nepotřebujeme déle kvůli zákonné povinnosti nebo právnímu sporu.</p>
+<h3>Právní důvody a předávání údajů</h3>
+<p>Údaje o objednávkách zpracováváme kvůli plnění smlouvy a zákonných povinností, zprávy a údaje o chybách kvůli oprávněnému zájmu řešit dotazy a opravovat aplikaci. Údaje neprodáváme. Kromě Googlu je můžeme předat jen poskytovateli e-mailu, účetnímu nebo úřadům, pokud je to nutné. Google může údaje zpracovávat i mimo Evropskou unii, podrobnosti uvádí ve svých zásadách.</p>
+<h3>Smazání údajů</h3>
+<p>Kartu smažete přímo v aplikaci. Všechna data aplikace v telefonu smažete jejím odinstalováním nebo vymazáním dat v nastavení telefonu. Exportované soubory a zálohy v účtu Google je potřeba smazat zvlášť. Odinstalování neruší předplatné, to zrušíte v Google Play.</p>
+<h3>Vaše práva</h3>
+<p>Pokud zpracováváme vaše osobní údaje, můžete požádat o přístup k nim, jejich opravu, výmaz, omezení zpracování nebo přenesení a můžete vznést námitku. Karty uložené v telefonu vám poslat ani smazat nemůžeme, protože je nemáme. Stížnost můžete podat u <a href="https://uoou.gov.cz">Úřadu pro ochranu osobních údajů</a>, na Slovensku u <a href="https://dataprotection.gov.sk">Úradu na ochranu osobných údajov</a>.</p>
+<h3>Změny</h3>
+<p>Když se způsob práce s údaji změní, upravíme tento dokument a datum nahoře.</p>
+</section>
+</main>
+<footer>CardBeep · <a href="#soukromi">Zásady ochrany soukromí</a></footer>
+</div>
+
+<div class="cb" id="en" lang="en" data-title="CardBeep – loyalty cards in a widget">
+<header>
+<span class="brand"><svg width="36" height="36" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1f5fbf"/><path fill="#fff" d="M32,38h4v32h-4z M39,38h2v32h-2z M44,38h6v32h-6z M53,38h2v32h-2z M58,38h4v32h-4z M65,38h2v32h-2z M70,38h6v32h-6z"/></svg>CardBeep</span>
+<a href="#privacy">Privacy</a><a href="#contact">Contact</a>
+<details class="lang"><summary aria-label="Language: English"><svg aria-hidden="true"><use href="#flag-en"/></svg>English</summary><div><a href="#cs" lang="cs"><svg aria-hidden="true"><use href="#flag-cs"/></svg>Čeština</a><a href="#en" lang="en" aria-current=true><svg aria-hidden="true"><use href="#flag-en"/></svg>English</a></div></details>
+</header>
+<main>
+<section class="hero">
+<div>
+<h1>Your loyalty cards, one tap away</h1>
+<p class="lead">CardBeep keeps your cards in a home screen widget. Tap one and its barcode fills the screen at maximum brightness.</p>
+<span class="soon">Coming soon to Android</span>
+</div>
+<div class="phone" role="img" aria-label="CardBeep widget with cards and their barcodes"><div class="widget" aria-hidden="true">
+<div class="tile" style="background:#1f5fbf"><span>Groceries</span><svg><use href="#EAN13"/></svg></div>
+<div class="tile" style="background:#00796b"><span>Coffee</span><svg><use href="#QRCode"/></svg></div>
+<div class="tile" style="background:#b2500a"><span>Books</span><svg><use href="#Aztec"/></svg></div>
+<div class="tile" style="background:#6a3fb5"><span>Drugstore</span><svg><use href="#Code128"/></svg></div>
+<div class="tile" style="background:#b0245e"><span>Pharmacy</span><svg><use href="#UPCE"/></svg></div>
+<div class="tile" style="background:#2e7d32"><span>Sports</span><svg><use href="#DataMatrix"/></svg></div>
+<div class="tile wide" style="background:#b8322a"><span>Garden</span><svg><use href="#PDF417"/></svg></div>
+</div></div>
+</section>
+<section class="facts">
+<div><h3>Works offline</h3><p>Cards and their photos are stored on your phone. No sign-up needed.</p></div>
+<div><h3>Add cards with the camera</h3><p>Scan the barcode on your plastic card or type in the number.</p></div>
+<div><h3>No ads</h3><p>Two cards are free forever. A subscription lets you add as many as you like.</p></div>
+</section>
+<section class="doc">
+<h2>Supported barcodes</h2>
+<p>You don't need to know the type. When you scan a card, CardBeep recognizes it.</p>
+<h3>Linear barcodes</h3>
+<ul class="chips"><li>EAN-13</li><li>EAN-8</li><li>UPC-A</li><li>UPC-E</li><li>Code 128</li><li>Code 39</li><li>Code 93</li><li>ITF</li><li>Codabar</li></ul>
+<h3>2D barcodes</h3>
+<ul class="chips"><li>QR</li><li>Data Matrix</li><li>Aztec</li><li>PDF417</li></ul>
+</section>
+<section class="doc" id="contact">
+<h2>Contact</h2>
+<p>CardBeep is published by Ing. Tomáš Lembacher, company ID (IČO) 88269213, Gabinova 823/2, 152 00 Praha 5.<br>E-mail: <a href="mailto:support@cardbeep.app">support@cardbeep.app</a></p>
+</section>
+<section class="doc" id="privacy">
+<h2>CardBeep Privacy Policy</h2>
+<p>Effective: 28 December 2026</p>
+<p>CardBeep is published by Ing. Tomáš Lembacher, Gabinova 823/2, 152 00 Praha 5 ("we"). For privacy questions, write to <a href="mailto:support@cardbeep.app">support@cardbeep.app</a>.</p>
+<h3>In short</h3>
+<ul><li>Your cards and photos are stored on your phone. We have no access to them.</li><li>We have no user accounts, no server of our own, no ads and no tracking of how you use the app.</li><li>Subscriptions are handled by Google Play. We never see your payment card details.</li></ul>
+<h3>What is stored on your phone</h3>
+<p>The app stores what you enter: the card name and number, barcode content and type, expiry date, color and photos. It also stores app and widget settings and whether your subscription is active. Cards in a widget are visible on your home screen.</p>
+<h3>Camera</h3>
+<p>The camera is used to scan barcodes and photograph cards. Images are processed only on your phone. Only the photos you take yourself are saved. You can deny camera access or turn it off later and enter cards by hand.</p>
+<h3>Backups and export</h3>
+<ul><li><strong>Phone backup:</strong> If Android backup is turned on, the system may save your cards and settings to your Google account. We exclude card photos from cloud backup. Photos may be included when you transfer data directly to a new phone. You can turn backup off in your phone settings.</li><li><strong>Export:</strong> When you ask it to, the app saves your cards and photos to a file in a location you choose. The file is not encrypted, so keep it somewhere safe.</li></ul>
+<h3>Subscriptions and Google Play</h3>
+<p>Payments and subscriptions are handled by Google under <a href="https://policies.google.com/privacy">its privacy policy</a>. The app asks Google Play whether your subscription is active. The app includes Google's billing library, which may send Google technical data about the payment process and how the library is working.</p>
+<p>Google gives us access to order information such as the order number, date, country, price and subscription status. We use it to handle questions and complaints, for accounting and to meet legal obligations. We may also receive aggregated statistics and crash reports from Google if you have allowed them on your phone.</p>
+<h3>When you contact us</h3>
+<p>We use your e-mail address and message to answer you. We delete messages within 12 months of resolving them unless we need them longer for a legal obligation or dispute.</p>
+<h3>Legal bases and sharing</h3>
+<p>We process order information to perform our contract and meet legal obligations, and messages and error data based on our legitimate interest in answering questions and fixing the app. We do not sell data. Besides Google, we may share it only with our e-mail provider, accountant or public authorities when necessary. Google may process data outside the European Union, as described in its policy.</p>
+<h3>Deleting your data</h3>
+<p>You can delete a card in the app. To delete all app data on your phone, uninstall the app or clear its data in your phone settings. Exported files and backups in your Google account must be deleted separately. Uninstalling does not cancel a subscription; cancel it in Google Play.</p>
+<h3>Your rights</h3>
+<p>Where we process your personal data, you can ask for access, correction, deletion, restriction or portability, and you can object to processing. We cannot send you or delete the cards on your phone because we do not have them. You can complain to the Czech <a href="https://uoou.gov.cz">Office for Personal Data Protection</a> or, in Slovakia, to the <a href="https://dataprotection.gov.sk">Office for Personal Data Protection of the Slovak Republic</a>.</p>
+<h3>Changes</h3>
+<p>If the way we handle data changes, we will update this document and the date above.</p>
+</section>
+</main>
+<footer>CardBeep · <a href="#privacy">Privacy policy</a></footer>
+</div>
+
+<script>
+// Comfort only, the page works without it: browser language, tab title and closing the menu.
+(function(){
+var blocks=[].slice.call(document.querySelectorAll('.cb'));
+function current(){
+  var target=location.hash.length>1&&document.getElementById(location.hash.slice(1));
+  var block=target&&target.closest('.cb')||blocks[0];
+  document.documentElement.lang=block.lang;
+  document.title=block.getAttribute('data-title');
+}
+function close(){document.querySelectorAll('.lang[open]').forEach(function(m){m.open=false})}
+if(!location.hash&&!/^(cs|sk)/i.test(navigator.language||'cs'))location.replace('#en');
+addEventListener('hashchange',function(){close();current()});
+addEventListener('click',function(e){if(!e.target.closest('.lang'))close()});
+addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+current();
+})();
+</script>
+</body>
+</html>
